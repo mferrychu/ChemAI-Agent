@@ -1,0 +1,247 @@
+import { expect } from 'e2e';
+import { signIn, test } from './support/browser-backend.js';
+
+test('removing a question from paper review requires confirmation', async ({ app, browser, backend }) => {
+  await app.open('/teacher/exams');
+  await signIn(browser, 'teacher01');
+  await expect(browser.locator('h1')).toHaveText('组卷');
+  const paperId = await browser.evaluate(async () => {
+    const { send } = await import('/src/exam-ui.jsx');
+    const paper = await send('/api/teacher/exams', 'POST', { name: '确认移除测试卷' });
+    await send('/api/teacher/exams/' + paper.id + '/questions/1', 'PUT');
+    return paper.id;
+  });
+  await app.open('/teacher/exams?paperId=' + paperId);
+  const body = browser.locator('body');
+  const question = body.getByRole('button', { name: /属于电解质/ });
+  const remove = body.getByRole('button', { name: '移除第1题' });
+  const dialog = body.getByRole('dialog');
+  const deletion = '/api/teacher/exams/' + paperId + '/questions/1';
+  await question.click();
+  await remove.click();
+  await expect(dialog).toContainText('属于电解质');
+  await dialog.getByRole('button', { name: '取消' }).click();
+  await expect(question).toBeVisible();
+  expect(backend.exchanges.filter(({ path, method }) => path === deletion && method === 'DELETE')).toHaveLength(0);
+  await remove.click();
+  await dialog.getByRole('button', { name: '确认移除' }).click();
+  await expect(question).toHaveCount(0);
+  expect(backend.exchanges.filter(({ path, method }) => path === deletion && method === 'DELETE')).toHaveLength(1);
+  expect((await backend.questions()).some(({ stem }) => stem.includes('属于电解质'))).toBe(true);
+});
+
+test('teacher publishes and student sees both results after a lost submit response', async ({ app, browser, backend }) => {
+  const button = (name: string) => browser.locator('body').getByRole('button', { name: new RegExp('^' + [...name].join('\\s*') + '$') });
+  await app.open('/teacher/questions');
+  await signIn(browser, 'teacher01');
+  const draft = browser.locator('.question-bank-row').filter({ hasText: '配平' });
+  await draft.getByRole('button', { name: '标待复核' }).click();
+  await expect(draft).toContainText('待复核');
+  await draft.getByRole('button', { name: /^通\s*过$/ }).click();
+  await expect(draft).toContainText('待复核');
+  await button('确认通过').click();
+  await expect(draft).toContainText('已通过');
+  await browser.locator('body').getByRole('link', { name: '组卷' }).click();
+  await button('新建试卷').click();
+  await browser.locator('body').getByLabel('试卷名称').fill('周测');
+  await button('创建试卷').click();
+  const body = browser.locator('body');
+  await expect(body.getByRole('heading', { name: '周测' })).toBeVisible();
+  await button('从题库加题').click();
+  const candidates = browser.locator('.workspace-question-list li');
+  await candidates.filter({ hasText: '属于电解质' }).getByRole('button', { name: '加进卷子' }).click();
+  await candidates.filter({ hasText: '配平' }).getByRole('button', { name: '加进卷子' }).click();
+  await expect(body.getByRole('button', { name: '查看试卷（2）' })).toBeVisible();
+  await button('看试卷').click();
+  await body.getByRole('button', { name: /属于电解质/ }).click();
+  await expect(browser.locator('.workspace-paper-details')).toContainText('标准答案');
+  await expect(browser.locator('.teacher-composer')).toContainText('当前讨论第 1 题');
+  await button('学生视角预览').click();
+  const preview = body.getByRole('dialog');
+  await expect(preview).toContainText('NaCl');
+  await expect(preview.getByText('标准答案', { exact: false })).toHaveCount(0);
+  await preview.getByRole('button', { name: 'Close' }).click();
+  await button('发布试卷').click();
+  await browser.locator('body').getByRole('combobox', { name: '发布班级' }).click();
+  await browser.locator('body').getByText('高一（1）班', { exact: true }).last().click();
+  await button('下一步').click();
+  await expect(browser.locator('body').getByRole('dialog')).toContainText('预计收到卷的学生 2 人');
+  await button('确认发布').click();
+  await expect(button('再次发布')).toBeVisible();
+
+  await button('退出登录').click();
+  await app.open('/login');
+  await signIn(browser, 'student01');
+  await expect(browser).toHaveURL('/student');
+  const draftMessage = browser.locator('#chat-message');
+  await draftMessage.fill('考完再问这个问题');
+  await browser.setViewport({ width: 1440, height: 900 });
+  await app.screenshot('student-workspace-exams');
+  await body.getByRole('link', { name: '复习' }).click();
+  await body.getByRole('link', { name: '考试' }).click();
+  await button('开始作答').click();
+  await expect(draftMessage).not.toBeVisible();
+  await body.getByText('A. NaCl', { exact: true }).click();
+  await browser.back();
+  await expect(body.getByRole('dialog')).toContainText('未交答案会丢失');
+  await button('继续作答').click();
+  await expect(body.getByText('已答 1 道 / 共 2 道')).toBeVisible();
+  await button('返回考试列表').click();
+  await expect(body.getByRole('dialog')).toContainText('未交答案会丢失');
+  await button('继续作答').click();
+  await expect(body.getByText('已答 1 道 / 共 2 道')).toBeVisible();
+  await button('返回考试列表').click();
+  await button('返回列表').click();
+  await expect(draftMessage).toHaveValue('考完再问这个问题');
+  await button('继续作答').click();
+  await expect(body.getByText('已答 0 道 / 共 2 道')).toBeVisible();
+  await body.getByText('A. NaCl', { exact: true }).click();
+  await button('交卷').click();
+  await button('继续作答').click();
+  await expect(draftMessage).not.toBeVisible();
+  backend.interruptNextSubmit(false);
+  backend.interruptNextResult();
+  await button('交卷').click();
+  await expect(browser.locator('body').getByRole('dialog')).toContainText('还有 1 题未答');
+  await button('确认交卷').click();
+  await expect(browser.locator('body').getByText('交卷状态待确认')).toBeVisible();
+  await expect(draftMessage).not.toBeVisible();
+  await button('再次查询').click();
+  await expect(browser.locator('body').getByText('答案尚未收下，可以再次交卷')).toBeVisible();
+  await expect(browser.locator('body').getByText('已答 1 道 / 共 2 道')).toBeVisible();
+  backend.interruptNextSubmit(true);
+  await button('交卷').click();
+  await button('确认交卷').click();
+  await expect(browser.locator('body').getByText('总分 50.0')).toBeVisible();
+  await expect(draftMessage).toHaveValue('考完再问这个问题');
+  await expect(browser.locator('body').getByText('答对', { exact: true })).toBeVisible();
+  await expect(browser.locator('body').getByText('答错', { exact: true })).toBeVisible();
+  await button('返回考试列表').click();
+  await expect(browser.locator('tbody')).toContainText('已判分');
+
+  const mistakes = await browser.evaluate(async () => {
+    const { request } = await import('/src/api.js');
+    return request('/api/student/mistakes');
+  });
+  expect(mistakes).toHaveLength(1);
+  expect(mistakes[0].student_answer).toBe('');
+});
+
+test('student retries grading from the submitted state after an interrupted response', async ({ app, browser, backend }) => {
+  await app.open('/teacher/questions');
+  await signIn(browser, 'teacher01');
+  await expect(browser.locator('h1')).toHaveText('题库管理');
+  await browser.evaluate(async () => {
+    const { request } = await import('/src/api.js');
+    const paper = await request('/api/teacher/exams', { method: 'POST', body: JSON.stringify({ name: '补判周测' }) });
+    const url = '/api/teacher/exams/' + paper.id;
+    await request(url + '/questions/1', { method: 'PUT' });
+    await request(url + '/classes/1/publication', { method: 'POST' });
+  });
+  const button = (name: string) => browser.locator('body').getByRole('button', { name: new RegExp('^' + [...name].join('\\s*') + '$') });
+  await button('退出登录').click();
+  await signIn(browser, 'student01');
+  await browser.locator('body').getByRole('link', { name: '考试' }).click();
+  await browser.setViewport({ width: 580, height: 700 });
+  await button('开始作答').click();
+  await expect(button('对话')).toHaveCount(0);
+  await backend.failNextGrading();
+  backend.interruptNextSubmit(true);
+  await button('交卷').click();
+  await button('确认交卷').click();
+  await expect(browser.locator('body').getByRole('dialog')).toContainText('确定提交白卷');
+  await button('交白卷').click();
+  await expect(button('对话')).toBeVisible();
+  await expect(browser.locator('body').getByText('已交卷，答案已收，判分没完成')).toBeVisible();
+  await button('返回考试列表').click();
+  await expect(browser.locator('tbody')).toContainText('已交卷');
+  await button('查看结果').click();
+  await button('重试判分').click();
+  await expect(browser.locator('body').getByText('总分 0.0')).toBeVisible();
+  await expect(browser.locator('body').getByText('答错', { exact: true })).toBeVisible();
+});
+
+test('teacher edits a question and must confirm deletion', async ({ app, browser }) => {
+  await app.open('/teacher/questions');
+  await signIn(browser, 'teacher01');
+  const draft = browser.locator('.question-bank-row').filter({ hasText: '配平' });
+  await draft.getByRole('button', { name: /^编\s*辑$/ }).click();
+  await browser.locator('textarea[id=stem]').fill('更新后的填空题');
+  await browser.locator('.question-bank-dialog button[type=submit]').click();
+  const edited = browser.locator('.question-bank-row').filter({ hasText: '更新后的填空题' });
+  await expect(edited).toHaveCount(1);
+  const dialog = browser.locator('body').getByRole('dialog');
+  await edited.getByRole('button', { name: /^删\s*除$/ }).click();
+  await expect(dialog).toContainText('确认删除这道题');
+  await dialog.getByRole('button', { name: /^取\s*消$/ }).click();
+  await expect(edited).toHaveCount(1);
+  await edited.getByRole('button', { name: /^删\s*除$/ }).click();
+  await dialog.getByRole('button', { name: '删除题目' }).click();
+  await expect(edited).toHaveCount(0);
+});
+
+test('question pool and both exam lists request the second page', async ({ app, browser, backend }) => {
+  await app.open('/teacher/questions');
+  await signIn(browser, 'teacher01');
+  await expect(browser.locator('h1')).toHaveText('题库管理');
+  await browser.evaluate(async () => {
+    const { request } = await import('/src/api.js');
+    async function send(url, method, body?) {
+      return request(url, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+    }
+    for (let index = 1; index <= 21; index += 1) {
+      const row = await send('/api/questions', 'POST', { stem: '分页题 ' + index, type: 'fill', answer: 'NaCl', difficulty: 1 });
+      await send('/api/questions/' + row.id + '/status', 'PATCH', { status: 'approved' });
+      const paper = await send('/api/teacher/exams', 'POST', { name: '分页卷 ' + index });
+      const url = '/api/teacher/exams/' + paper.id;
+      await send(url + '/questions/' + row.id, 'PUT');
+      await send(url + '/classes/1/publication', 'POST');
+    }
+  });
+  const body = browser.locator('body');
+  const nextPage = () => browser.locator('.ant-pagination-item-2').click();
+  await body.getByRole('link', { name: '组卷' }).click();
+  const papers = browser.locator('.workspace-module-rows article');
+  await expect(papers).toHaveCount(20);
+  await nextPage();
+  await expect(papers).toHaveCount(1);
+  await expect(papers).toContainText('分页卷 1');
+  await expect(papers).toContainText('1 题 · 已发布');
+  await body.getByRole('button', { name: '打开试卷' }).click();
+  await expect(body.getByText('题目池', { exact: true })).toHaveCount(0);
+  await expect(body.getByRole('button', { name: '再次发布' })).toBeVisible();
+  await body.getByRole('link', { name: '组卷', exact: true }).click();
+  await body.getByRole('button', { name: '新建试卷' }).click();
+  await body.getByLabel('试卷名称').fill('分页候选');
+  await body.getByRole('button', { name: '创建试卷' }).click();
+  await body.getByRole('button', { name: '从题库加题' }).click();
+  await body.getByLabel('搜索已通过题目').fill('分页题');
+  const questions = browser.locator('.workspace-question-list li');
+  await expect(questions).toHaveCount(20);
+  await nextPage();
+  await expect(questions).toHaveCount(1);
+  await expect(questions).toContainText('分页题 21');
+  const candidateRequests = () => backend.exchanges.filter(({ path, search, status }) => {
+    const query = new URLSearchParams(search);
+    return path === '/api/teacher/exam-candidates' && query.get('page') === '2'
+      && query.get('keyword') === '分页题' && query.has('paper_id') && status === 200;
+  }).length;
+  expect(candidateRequests()).toBe(1);
+  await questions.getByRole('button', { name: '加进卷子' }).click();
+  await expect(questions).toContainText('已入卷');
+  await expect(body.getByRole('button', { name: '查看试卷（1）' })).toBeVisible();
+  expect(candidateRequests()).toBe(2);
+  await body.getByLabel('搜索已通过题目').fill('分页题 1');
+  await expect(questions).toHaveCount(11);
+  expect(backend.exchanges.some(({ path, search }) => {
+    const query = new URLSearchParams(search);
+    return path === '/api/teacher/exam-candidates' && query.get('page') === '1' && query.get('keyword') === '分页题 1';
+  })).toBe(true);
+  await body.getByRole('button', { name: '退出登录' }).click();
+  await signIn(browser, 'student01');
+  await body.getByRole('link', { name: '考试' }).click();
+  await expect(browser.locator('tbody tr[data-row-key]')).toHaveCount(20);
+  await nextPage();
+  await expect(browser.locator('tbody tr[data-row-key]')).toHaveCount(1);
+  await expect(browser.locator('tbody')).toContainText('分页卷 1');
+});
