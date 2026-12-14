@@ -1,0 +1,108 @@
+.workspace-module {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.workspace-module-scroll { flex: 1; min-height: 0; overflow: auto; }
+.workspace-module-inner { max-width: 920px; padding: 25px 24px 20px; margin: auto; }
+.workspace-module-intro { margin-bottom: 19px; }
+.teacher-workspace .workspace-module-intro h1 { margin: 0; font-size: 27px; overflow-wrap: anywhere; }
+.teacher-workspace .workspace-module-intro p { margin: 6px 0 0; font-size: 14px; color: var(--body); }
+.workspace-module-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 68px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+.workspace-footer-copy { margin-right: auto; color: var(--body); font-size: 14px; }
+.teacher-workspace .workspace-module-footer .ant-btn-primary { font-size: 16px; font-weight: 600; padding-inline: 15px; }
+.workspace-module .ant-btn, .workspace-proposal-tab { white-space: nowrap; }
+.workspace-module .ant-btn { min-height: 44px; }
+.workspace-module-panel { border: 1px solid var(--line); border-radius: 9px; padding: 15px; margin-bottom: 13px; }
+.workspace-module-panel > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 12px; }
+.teacher-workspace .workspace-module-panel h2,
+.teacher-workspace .workspace-review-heading h2 { margin: 0; font-size: 18px; line-height: 1.4; font-weight: 600; }
+.workspace-module-panel small, .workspace-module-rows small,
+.workspace-paper-question small, .workspace-metrics dt { color: var(--body); font-size: 14px; }
+.teacher-workspace .workspace-module-panel p { margin: 7px 0; }
+.workspace-module-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.workspace-module-toolbar .ant-select { min-width: 130px; max-width: 100%; }
+.workspace-module-toolbar .ant-btn[aria-selected=true] {
+  border-color: var(--primary);
+  background: var(--soft);
+  color: var(--ink);
+}
+.workspace-topic-tree { display: grid; }
+.workspace-topic-children { padding-left: 20px; margin: 8px 0 8px 12px; border-left: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 7px; }
+.workspace-module-empty { border: 1px dashed var(--border); border-radius: 8px; padding: 22px; color: var(--body); }
+.workspace-module-empty .workspace-outline-link { margin-inline-start: 8px; }
+.workspace-module-table { overflow: auto; }
+.workspace-module-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.workspace-module-table th { background: var(--soft); font-weight: 500; }
+.workspace-module-table th, .workspace-module-table td { padding: 9px; border-bottom: 1px solid var(--line); }
+.workspace-module-table a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
+.workspace-report-rates { display: grid; gap: 8px; }
+.workspace-report-rates > div { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(60px, 2fr) auto; align-items: center; gap: 8px; }
+.workspace-report-rates meter { width: 100%; accent-color: var(--ink); }
+.workspace-report-rates meter::-webkit-meter-optimum-value { background: var(--body); }
+.workspace-module-rows, .workspace-paper-questions { border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.workspace-module-rows article { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; }
+.workspace-module-rows article + article, .workspace-paper-questions article + article { border-top: 1px solid var(--line); }
+.workspace-module-rows small, .workspace-paper-question small { display: block; margin-top: 3px; overflow-wrap: anywhere; }
+.workspace-module-rows strong { overflow-wrap: anywhere; }
+.workspace-module-pagination { justify-content: flex-end; margin-top: 12px; }
+.workspace-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr);
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--soft);
+}
+.workspace-metrics > div { display: flex; flex-direction: column-reverse; gap: 2px; padding: 11px 13px; }
+.workspace-metrics > div + div { border-left: 1px solid var(--line); }
+.workspace-metrics dd { margin: 0; font-weight: 500; font-size: 19px; line-height: 1.2; }
+.workspace-module .workspace-review-heading { margin: 22px 0 10px; }
+.workspace-paper-question {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 58px;
+  border: 0;
+  padding: 11px 12px;
+  text-align: left;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.workspace-paper-question strong { font-weight: 500; }
+.workspace-paper-question:hover, .workspace-paper-question[aria-expanded=true] { background: var(--soft); }
+.workspace-paper-number { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 6px; font: 13px monospace; }
+.workspace-paper-details { background: var(--soft); padding: 4px 14px 13px 49px; font-size: 14px; overflow-wrap: anywhere; }
+.workspace-paper-details ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; padding: 0; margin: 0 0 8px; list-style: none; }
+.workspace-paper-details .ant-btn-icon-only { min-height: 36px; }
+.workspace-dialog-field { display: grid; gap: 4px; padding-block: 8px; }
+.workspace-dialog ol { padding-inline-start: 22px; }
+.workspace-proposal-options { margin-block: 0 12px; }
+.workspace-proposal-name { margin-block: 12px 0; }
+.workspace-proposal-name .ant-input { flex: 1 1 180px; }
+.workspace-proposal-tab { align-self: stretch; display: grid; align-items: center; padding-inline: 3px; border-bottom: 2px solid transparent; }
+@media (max-width: 900px) {
+  .workspace-module-inner { padding: 16px 14px; }
+  .teacher-workspace .workspace-module-intro h1 { font-size: 24px; }
+  .workspace-module-footer { min-height: 58px; padding: 8px 13px; }
+  .workspace-module-toolbar .ant-select { flex-basis: 100%; }
+  .workspace-paper-details ul { grid-template-columns: 1fr; }
+  .workspace-report-rates > div { grid-template-columns: minmax(74px, 1fr) minmax(60px, 2fr) auto; }
+}
